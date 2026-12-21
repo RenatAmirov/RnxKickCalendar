@@ -77,8 +77,10 @@ let private paintDay (today: DateOnly) (date: DateOnly) state (button: Button) =
     | _ -> ()
 
     if state <> Mark.Complete then
-        content.Children.Add(TextBlock(Text = string date.Day, HorizontalAlignment = HorizontalAlignment.Center,
-                                       VerticalAlignment = VerticalAlignment.Center)) |> ignore
+        let text = TextBlock(Text = string date.Day, HorizontalAlignment = HorizontalAlignment.Center,
+                             VerticalAlignment = VerticalAlignment.Center)
+        content.Children.Add(Viewbox(Child = text, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly,
+                                     Margin = Thickness(1.0, 0.0, 1.0, 0.0))) |> ignore
     button.Content <- content
 
     let status = if date > today then "будущий день" else describeMark state
