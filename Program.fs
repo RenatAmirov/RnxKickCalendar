@@ -8,6 +8,7 @@ open System.Reflection
 open System.Windows
 open System.Windows.Automation
 open System.Windows.Controls
+open System.Windows.Input
 open System.Windows.Markup
 open System.Windows.Media
 open System.Windows.Shapes
@@ -30,16 +31,16 @@ let private paper = brush "#FFFCF5"
 let private cream = brush "#FFF1DA"
 let private marked = brush "#DDE3D4"
 let private markedLine = brush "#A9AF9F"
+let private dayMarked = brush "#8B0000"
 let private future = brush "#F8F5EE"
 let private futureInk = brush "#726B5F"
 let private weekend = brush "#F1EBDF"
 let private morning = brush "#FFF2E4"
 let private morningLine = brush "#E2C7B4"
 let private morningFill = brush "#E4A88C"
-let private crossed = brush "#A6B19F"
 
 let private halfDay = Geometry.Parse "M 0,20 L 24,0 L 0,0 Z"
-let private fullDay = Geometry.Parse "M 2,18 L 22,2 M 2,2 L 22,18"
+let private fullDay = Geometry.Parse "M 10,1 L 10,21 M 7,5 L 13,5 M 3,9 L 17,9 M 6,14 L 14,18"
 
 let private control<'T> (window: Window) name = window.FindName(name) :?> 'T
 let private style (window: Window) name = window.FindResource(name) :?> Style
@@ -57,7 +58,7 @@ let private paintDay (today: DateOnly) (date: DateOnly) state (button: Button) =
     let background, border, foreground =
         match state with
         | Mark.Morning -> morning, morningLine, ink
-        | Mark.Complete -> marked, markedLine, ink
+        | Mark.Complete -> dayMarked, dayMarked, Brushes.Black
         | _ when isToday -> cream, accent, accent
         | _ when date > today -> future, rule, futureInk
         | _ when isWeekend -> weekend, rule, ink
@@ -73,12 +74,15 @@ let private paintDay (today: DateOnly) (date: DateOnly) state (button: Button) =
     | Mark.Morning ->
         content.Children.Add(Path(Data = halfDay, Fill = morningFill, Stretch = Stretch.Fill)) |> ignore
     | Mark.Complete ->
-        content.Children.Add(Path(Data = fullDay, Stroke = crossed, StrokeThickness = 1.0,
-                                  Stretch = Stretch.Fill, Margin = Thickness(3.0, 2.0, 3.0, 2.0))) |> ignore
+        content.Children.Add(Path(Data = fullDay, Stroke = Brushes.Black, StrokeThickness = 2.7,
+                                  Stretch = Stretch.Uniform, Width = 14.0, Height = 20.0,
+                                  HorizontalAlignment = HorizontalAlignment.Center,
+                                  VerticalAlignment = VerticalAlignment.Center)) |> ignore
     | _ -> ()
 
-    content.Children.Add(TextBlock(Text = string date.Day, HorizontalAlignment = HorizontalAlignment.Center,
-                                   VerticalAlignment = VerticalAlignment.Center)) |> ignore
+    if state <> Mark.Complete then
+        content.Children.Add(TextBlock(Text = string date.Day, HorizontalAlignment = HorizontalAlignment.Center,
+                                       VerticalAlignment = VerticalAlignment.Center)) |> ignore
     button.Content <- content
 
     let status = if date > today then "будущий день" else describeMark state
@@ -168,6 +172,7 @@ let private bindWindow (window: Window) path initial =
     let dateTimer = DispatcherTimer(Interval = TimeSpan.FromSeconds 20.0)
     let mutable today = calendarDate ()
     let mutable selectedYear = today.Year
+    let mutable rangeStart: DateOnly option = None
     let mutable journal = initial
     let mutable dirty = false
     let mutable loadingGoals = false
@@ -237,15 +242,25 @@ let private bindWindow (window: Window) path initial =
         markToday.IsEnabled <- state <> Mark.Complete
         clearToday.Visibility <- if state = Mark.Empty then Visibility.Hidden else Visibility.Visible
 
-    let updateDay date clear =
-        updateJournal (changeDay today date clear journal) true
-
-        match dayButtons.TryGetValue date with
-        | true, day -> paintDay today date (mark date journal) day
-        | _ -> ()
+    let refreshDayMarks () =
+        for KeyValue(date, day) in dayButtons do
+            paintDay today date (mark date journal) day
 
         refreshDayCount ()
         refreshToday ()
+
+    let updateDay date clear =
+        updateJournal (changeDay today date clear journal) true
+        refreshDayMarks ()
+
+    let selectDay date =
+        match rangeStart with
+        | Some first when Keyboard.Modifiers.HasFlag ModifierKeys.Shift ->
+            updateJournal (markRange today first date journal) true
+            refreshDayMarks ()
+        | _ ->
+            rangeStart <- Some date
+            updateDay date false
 
     let addCell row column (element: UIElement) =
         Grid.SetRow(element, row)
@@ -253,6 +268,7 @@ let private bindWindow (window: Window) path initial =
         daysGrid.Children.Add element |> ignore
 
     let renderDays () =
+        rangeStart <- None
         daysGrid.Children.Clear()
         daysGrid.RowDefinitions.Clear()
         daysGrid.ColumnDefinitions.Clear()
@@ -287,9 +303,10 @@ let private bindWindow (window: Window) path initial =
                 ToolTipService.SetShowOnDisabled(cell, true)
                 paintDay today date (mark date journal) cell
                 dayButtons.Add(date, cell)
-                cell.Click.Add(fun _ -> updateDay date false)
+                cell.Click.Add(fun _ -> selectDay date)
                 cell.MouseRightButtonUp.Add(fun event ->
                     event.Handled <- true
+                    rangeStart <- None
                     updateDay date true)
                 addCell month day cell
 

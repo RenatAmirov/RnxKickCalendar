@@ -196,8 +196,10 @@
                     <TextBlock Text="Отмечено утро" Margin="5,0,0,0" Foreground="{StaticResource Muted}" FontSize="11" />
                   </StackPanel>
                   <StackPanel Orientation="Horizontal">
-                    <Border Width="15" Height="14" CornerRadius="3" BorderThickness="1" BorderBrush="#A9AF9F" Background="#DDE3D4">
-                      <Path Data="M 2,10 L 11,2 M 2,2 L 11,10" Stroke="#51604B" HorizontalAlignment="Center" />
+                    <Border Width="15" Height="14" CornerRadius="3" BorderThickness="1" BorderBrush="#8B0000" Background="#8B0000">
+                      <Path Data="M 10,1 L 10,21 M 7,5 L 13,5 M 3,9 L 17,9 M 6,14 L 14,18"
+                            Stroke="Black" StrokeThickness="2.7" Stretch="Uniform" Width="9" Height="12"
+                            HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <TextBlock Text="День зачёркнут" Margin="5,0,0,0" Foreground="{StaticResource Muted}" FontSize="11" />
                   </StackPanel>
@@ -262,7 +264,7 @@
 
           <StackPanel Margin="3,12,3,0">
             <TextBlock Text="КАК ПОЛЬЗОВАТЬСЯ" Style="{StaticResource Caption}" />
-            <TextBlock Text="Нажмите на прошедший день или год, чтобы зачеркнуть его. Правый щелчок по дню снимет отметку."
+            <TextBlock Text="Нажмите на прошедший день или год, чтобы зачеркнуть его. Для диапазона нажмите первый день, затем последний с Shift. Правый щелчок по дню снимет отметку."
                        Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap"
                        LineHeight="17" Margin="0,5,0,0" />
           </StackPanel>

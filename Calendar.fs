@@ -45,6 +45,16 @@ let changeDay (today: DateOnly) (day: DateOnly) clear journal =
 
         { journal with Days = days }
 
+let markRange (today: DateOnly) (first: DateOnly) (last: DateOnly) journal =
+    let earliest = DateOnly(firstYear today.Year journal, 1, 1).DayNumber
+    let startDay = max earliest (min first.DayNumber last.DayNumber)
+    let endDay = min today.DayNumber (max first.DayNumber last.DayNumber)
+    let days =
+        seq { startDay .. endDay }
+        |> Seq.fold (fun days dayNumber -> Map.add (DateOnly.FromDayNumber dayNumber) Mark.Complete days) journal.Days
+
+    { journal with Days = days }
+
 let toggleYear today year journal =
     if year < firstYear today journal || year >= today then journal
     else
