@@ -1,0 +1,162 @@
+module KickCalendar.Tests
+
+open System
+open System.IO
+open System.Reflection
+open System.Windows
+open System.Windows.Controls
+open System.Windows.Input
+open System.Windows.Markup
+open KickCalendar.Calendar
+
+// Keep keyboard input deterministic while exercising WPF mouse and click handlers.
+type TestKeyboard(manager) =
+    inherit KeyboardDevice(manager)
+    member val ShiftDown = false with get, set
+    override this.GetKeyStatesFromSystem(key) =
+        if this.ShiftDown && (key = Key.LeftShift || key = Key.RightShift) then KeyStates.Down
+        else KeyStates.None
+
+let private require condition message =
+    if not condition then failwith message
+
+let private control<'T> (window: Window) name = window.FindName name :?> 'T
+let private click (button: Button) = button.RaiseEvent(RoutedEventArgs(Button.ClickEvent))
+
+let private dayCell window (date: DateOnly) =
+    require ((control<TextBlock> window "YearHeading").Text = string date.Year) "Wrong calendar year."
+    (control<Grid> window "DaysGrid").Children
+    |> Seq.cast<UIElement>
+    |> Seq.find (fun child -> Grid.GetRow(child) = date.Month && Grid.GetColumn(child) = date.Day)
+    :?> Button
+
+let private mouseClick (keyboard: TestKeyboard) shift releaseShiftEarly (button: Button) =
+    keyboard.ShiftDown <- shift
+    let down = MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left)
+    down.RoutedEvent <- UIElement.PreviewMouseLeftButtonDownEvent
+    button.RaiseEvent down
+
+    if releaseShiftEarly then keyboard.ShiftDown <- false
+
+    // WPF suppresses Button.Click when the preview mouse event has been handled.
+    if not down.Handled then click button
+    keyboard.ShiftDown <- false
+
+let private expectRange (first: DateOnly) (last: DateOnly) journal =
+    for day in first.DayNumber .. last.DayNumber do
+        let date = DateOnly.FromDayNumber day
+        require (mark date journal = Mark.Complete) $"Missing mark on {date}."
+
+[<STAThread; EntryPoint>]
+let main _ =
+    let today = DateOnly.FromDateTime DateTime.Today
+    let year = today.Year - 1
+    let assembly = typeof<Journal>.Assembly
+    let bind =
+        assembly.GetType("KickCalendar.Program").GetMethod(
+            "bindWindow", BindingFlags.Static ||| BindingFlags.NonPublic)
+
+    let manager = InputManager.Current
+    let keyboardField =
+        typeof<InputManager>.GetField("_primaryKeyboardDevice", BindingFlags.Instance ||| BindingFlags.NonPublic)
+    let originalKeyboard = keyboardField.GetValue manager
+    let keyboard = TestKeyboard(manager)
+    keyboardField.SetValue(manager, keyboard)
+
+    let withCalendar scenario =
+        let path = Path.Combine(Path.GetTempPath(), $"KickCalendar-test-{Guid.NewGuid()}.json")
+        use markup = assembly.GetManifestResourceStream "Window.xaml"
+        let window = XamlReader.Load markup :?> Window
+        let journal = { empty with BirthYear = Some (year - 1) }
+        try
+            save path journal
+            bind.Invoke(null, [| box window; box path; box journal |]) |> ignore
+            click (control<Button> window "PrevYear")
+            scenario window (fun () -> load path)
+        finally
+            keyboard.ShiftDown <- false
+            window.Close()
+            File.Delete path
+            File.Delete (path + ".tmp")
+
+    let tests =
+        [ "Shift released before mouse-up", fun () ->
+              withCalendar (fun window read ->
+                  let first = DateOnly(year, 1, 2)
+                  let last = DateOnly(year, 1, 6)
+                  dayCell window first |> mouseClick keyboard false false
+                  dayCell window last |> mouseClick keyboard true true
+                  expectRange first last (read ()))
+
+          "Shift held through mouse-up and repeated range", fun () ->
+              withCalendar (fun window read ->
+                  let first = DateOnly(year, 1, 30)
+                  let last = DateOnly(year, 2, 2)
+                  dayCell window first |> mouseClick keyboard false false
+                  dayCell window last |> mouseClick keyboard true false
+                  let journal = read ()
+                  expectRange first last journal
+                  require (journal.Days.Count = 4) "Range changed unrelated days."
+                  dayCell window last |> mouseClick keyboard true false
+                  require (read () = journal) "Repeated range toggled existing marks.")
+
+          "Reverse range across months", fun () ->
+              withCalendar (fun window read ->
+                  let first = DateOnly(year, 2, 27)
+                  let last = DateOnly(year, 3, 2)
+                  dayCell window last |> mouseClick keyboard false false
+                  dayCell window first |> mouseClick keyboard true true
+                  expectRange first last (read ()))
+
+          "Range anchor survives year navigation", fun () ->
+              withCalendar (fun window read ->
+                  let first = DateOnly(year, 12, 30)
+                  let last = DateOnly(today.Year, 1, 1)
+                  dayCell window first |> mouseClick keyboard false false
+                  click (control<Button> window "NextYear")
+                  dayCell window last |> mouseClick keyboard true false
+                  expectRange first last (read ()))
+
+          "Ordinary clicks and keyboard activation", fun () ->
+              withCalendar (fun window read ->
+                  let date = DateOnly(year, 1, 2)
+                  dayCell window date |> mouseClick keyboard false false
+                  require (mark date (read ()) = Mark.Complete) "Single click did not mark the day."
+                  dayCell window date |> mouseClick keyboard false false
+                  require (mark date (read ()) = Mark.Empty) "Single click did not clear the day."
+                  click (dayCell window date)
+                  keyboard.ShiftDown <- true
+                  click (dayCell window (date.AddDays 2))
+                  keyboard.ShiftDown <- false
+                  expectRange date (date.AddDays 2) (read ())
+                  click (control<Button> window "ThisYear")
+                  dayCell window today |> mouseClick keyboard false false
+                  require (mark today (read ()) = Mark.Morning) "Today's first click did not mark morning."
+                  click (control<Button> window "MarkToday")
+                  require (mark today (read ()) = Mark.Complete) "Evening action did not complete today.")
+
+          "Right click clears the day and range anchor", fun () ->
+              withCalendar (fun window read ->
+                  let first = DateOnly(year, 1, 2)
+                  let last = DateOnly(year, 1, 6)
+                  dayCell window first |> mouseClick keyboard false false
+                  let right = MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Right)
+                  right.RoutedEvent <- UIElement.MouseRightButtonUpEvent
+                  (dayCell window first).RaiseEvent right
+                  dayCell window last |> mouseClick keyboard true true
+                  require (mark first (read ()) = Mark.Empty) "Right click did not clear the day."
+                  require ((read ()).Days.Count = 1) "Right click did not clear the range anchor.") ]
+
+    let mutable failures = 0
+    try
+        for name, run in tests do
+            try
+                run ()
+                printfn "PASS %s" name
+            with error ->
+                failures <- failures + 1
+                printfn "FAIL %s. %s" name error.Message
+    finally
+        keyboardField.SetValue(manager, originalKeyboard)
+
+    if failures = 0 then 0 else 1

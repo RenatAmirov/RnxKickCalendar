@@ -253,9 +253,9 @@ let private bindWindow (window: Window) path initial =
         updateJournal (changeDay today date clear journal) true
         refreshDayMarks ()
 
-    let selectDay date =
+    let selectDay date extendRange =
         match rangeStart with
-        | Some first when Keyboard.Modifiers.HasFlag ModifierKeys.Shift ->
+        | Some first when extendRange ->
             updateJournal (markRange today first date journal) true
             refreshDayMarks ()
         | _ ->
@@ -268,7 +268,6 @@ let private bindWindow (window: Window) path initial =
         daysGrid.Children.Add element |> ignore
 
     let renderDays () =
-        rangeStart <- None
         daysGrid.Children.Clear()
         daysGrid.RowDefinitions.Clear()
         daysGrid.ColumnDefinitions.Clear()
@@ -303,7 +302,12 @@ let private bindWindow (window: Window) path initial =
                 ToolTipService.SetShowOnDisabled(cell, true)
                 paintDay today date (mark date journal) cell
                 dayButtons.Add(date, cell)
-                cell.Click.Add(fun _ -> selectDay date)
+                cell.PreviewMouseLeftButtonDown.Add(fun event ->
+                    let extendRange = Keyboard.Modifiers.HasFlag ModifierKeys.Shift
+                    event.Handled <- true
+                    cell.Focus() |> ignore
+                    selectDay date extendRange)
+                cell.Click.Add(fun _ -> selectDay date (Keyboard.Modifiers.HasFlag ModifierKeys.Shift))
                 cell.MouseRightButtonUp.Add(fun event ->
                     event.Handled <- true
                     rangeStart <- None
