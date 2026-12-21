@@ -36,7 +36,7 @@ let changeDay (today: DateOnly) (day: DateOnly) clear journal =
     else
         let next =
             match clear, mark day journal with
-            | true, _ | _, Mark.Complete -> Mark.Empty
+            | true, _ -> Mark.Empty
             | _, Mark.Empty when day = today -> Mark.Morning
             | _ -> Mark.Complete
 
@@ -56,14 +56,9 @@ let markRange (today: DateOnly) (first: DateOnly) (last: DateOnly) journal =
 
     { journal with Days = days }
 
-let toggleYear today year journal =
+let markYear today year journal =
     if year < firstYear today journal || year >= today then journal
-    else
-        let years =
-            if Set.contains year journal.Years then Set.remove year journal.Years
-            else Set.add year journal.Years
-
-        { journal with Years = years }
+    else { journal with Years = Set.add year journal.Years }
 
 let changeGoals year (value: string) journal =
     let goals =

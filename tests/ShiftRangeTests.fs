@@ -124,7 +124,7 @@ let main _ =
                   dayCell window date |> mouseClick keyboard false false
                   require (mark date (read ()) = Mark.Complete) "Single click did not mark the day."
                   dayCell window date |> mouseClick keyboard false false
-                  require (mark date (read ()) = Mark.Empty) "Single click did not clear the day."
+                  require (mark date (read ()) = Mark.Complete) "Repeated mouse click cleared the day."
                   click (dayCell window date)
                   keyboard.ShiftDown <- true
                   click (dayCell window (date.AddDays 2))
@@ -134,7 +134,31 @@ let main _ =
                   dayCell window today |> mouseClick keyboard false false
                   require (mark today (read ()) = Mark.Morning) "Today's first click did not mark morning."
                   click (control<Button> window "MarkToday")
-                  require (mark today (read ()) = Mark.Complete) "Evening action did not complete today.")
+                  require (mark today (read ()) = Mark.Complete) "Evening action did not complete today."
+                  dayCell window today |> mouseClick keyboard false false
+                  require (mark today (read ()) = Mark.Complete) "Repeated click cleared today's cross.")
+
+          "Past year clicks select its calendar and preserve the strike-through", fun () ->
+              withCalendar (fun window read ->
+                  let plans = control<TextBox> window "Goals"
+                  let facts = control<TextBox> window "Milestones"
+                  plans.Text <- "План выбранного года"
+                  facts.Text <- "Факты выбранного года"
+                  let years = control<WrapPanel> window "PastYears"
+                  let previousYear = years.Children[years.Children.Count - 1] :?> Button
+                  let olderYear = years.Children[0] :?> Button
+                  click previousYear
+                  require (Set.contains year (read ()).Years) "First year click did not mark it as lived."
+                  click olderYear
+                  require ((control<TextBlock> window "YearHeading").Text = string (year - 1)) "Year click did not select its calendar."
+                  require (plans.Text = "" && facts.Text = "") "Year click did not switch its notes."
+                  click previousYear
+                  require ((control<TextBlock> window "YearHeading").Text = string year) "Previously marked year was not selected."
+                  require (plans.Text = "План выбранного года" && facts.Text = "Факты выбранного года") "Selecting a year lost its plan and facts."
+                  let saved = read ()
+                  click previousYear
+                  require (read () = saved) "Repeated year click changed saved marks."
+                  require ((previousYear.Content :?> TextBlock).TextDecorations.Count > 0) "Selected year lost its strike-through.")
 
           "Right click clears the day and range anchor", fun () ->
               withCalendar (fun window read ->

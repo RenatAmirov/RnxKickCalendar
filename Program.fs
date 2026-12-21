@@ -342,6 +342,11 @@ let private bindWindow (window: Window) path initial =
         loadingYearText <- false
         refreshPlaceholders ()
 
+    let selectYear year =
+        if selectedYear <> year then
+            selectedYear <- year
+            renderYear ()
+
     let updateYearTooltip year (chip: Button) =
         let plan = goals year journal
         let fact = milestones year journal
@@ -358,9 +363,8 @@ let private bindWindow (window: Window) path initial =
         chip.Background <- elapsed
         chip.BorderBrush <- elapsed
         chip.Foreground <- Brushes.Black
-        let description = if isMarked then "снять отметку" else "зачеркнуть год"
         updateYearTooltip year chip
-        AutomationProperties.SetName(chip, $"{year} · {description}")
+        AutomationProperties.SetName(chip, $"Открыть календарь на {year} год")
 
     let renderPastYears () =
         let panel = control<WrapPanel> window "PastYears"
@@ -378,17 +382,13 @@ let private bindWindow (window: Window) path initial =
             paintPastYear year chip
             chip.MouseEnter.Add(fun _ -> updateYearTooltip year chip)
             chip.Click.Add(fun _ ->
-                updateJournal (toggleYear today.Year year journal) true
+                updateJournal (markYear today.Year year journal) true
                 paintPastYear year chip
-                updateCount ())
+                updateCount ()
+                selectYear year)
             panel.Children.Add chip |> ignore
 
         updateCount ()
-
-    let selectYear year =
-        if selectedYear <> year then
-            selectedYear <- year
-            renderYear ()
 
     let renderFutureYears () =
         let panel = control<WrapPanel> window "FutureYears"
