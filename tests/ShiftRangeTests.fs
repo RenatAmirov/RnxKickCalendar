@@ -160,17 +160,19 @@ let main _ =
                   require (read () = saved) "Repeated year click changed saved marks."
                   require ((previousYear.Content :?> TextBlock).TextDecorations.Count > 0) "Selected year lost its strike-through.")
 
-          "Right click clears the day and range anchor", fun () ->
+          "Right click preserves the day mark and clears the range anchor", fun () ->
               withCalendar (fun window read ->
                   let first = DateOnly(year, 1, 2)
                   let last = DateOnly(year, 1, 6)
                   dayCell window first |> mouseClick keyboard false false
+                  let saved = read ()
                   let right = MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Right)
                   right.RoutedEvent <- UIElement.MouseRightButtonUpEvent
                   (dayCell window first).RaiseEvent right
+                  require (read () = saved) "Right click changed saved marks."
                   dayCell window last |> mouseClick keyboard true true
-                  require (mark first (read ()) = Mark.Empty) "Right click did not clear the day."
-                  require ((read ()).Days.Count = 1) "Right click did not clear the range anchor.")
+                  require (mark first (read ()) = Mark.Complete) "Right click removed the day's cross."
+                  require ((read ()).Days.Count = 2) "Right click did not clear the range anchor.")
 
           "Year plans, milestones and hover tooltips stay in sync", fun () ->
               withCalendar (fun window read ->

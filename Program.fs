@@ -313,8 +313,7 @@ let private bindWindow (window: Window) path initial =
                 cell.Click.Add(fun _ -> selectDay date (Keyboard.Modifiers.HasFlag ModifierKeys.Shift))
                 cell.MouseRightButtonUp.Add(fun event ->
                     event.Handled <- true
-                    rangeStart <- None
-                    updateDay date true)
+                    rangeStart <- None)
                 addCell month day cell
 
     let refreshPlaceholders () =
