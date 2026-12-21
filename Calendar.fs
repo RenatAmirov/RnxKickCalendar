@@ -1,8 +1,6 @@
 module KickCalendar.Calendar
 
 open System
-open System.IO
-open System.Text.Json
 
 type Mark =
     | Empty = 0
@@ -15,7 +13,8 @@ type Journal =
       KeepOnTop: bool
       Days: Map<DateOnly, Mark>
       Years: Set<int>
-      Goals: Map<int, string> }
+      Goals: Map<int, string>
+      Milestones: Map<int, string> }
 
 let empty =
     { BirthYear = None
@@ -23,12 +22,14 @@ let empty =
       KeepOnTop = false
       Days = Map.empty
       Years = Set.empty
-      Goals = Map.empty }
+      Goals = Map.empty
+      Milestones = Map.empty }
 
 let firstYear today journal = min today (defaultArg journal.BirthYear 1)
 let lastYear today journal = max today (defaultArg journal.HorizonYear (min 9999 (today + 30)))
 let mark day journal = Map.tryFind day journal.Days |> Option.defaultValue Mark.Empty
 let goals year journal = Map.tryFind year journal.Goals |> Option.defaultValue ""
+let milestones year journal = Map.tryFind year journal.Milestones |> Option.defaultValue ""
 
 let changeDay (today: DateOnly) (day: DateOnly) clear journal =
     if day > today || day.Year < firstYear today.Year journal then journal
@@ -71,24 +72,9 @@ let changeGoals year (value: string) journal =
 
     { journal with Goals = goals }
 
-let private options = JsonSerializerOptions(WriteIndented = true)
+let changeMilestones year (value: string) journal =
+    let milestones =
+        if String.IsNullOrWhiteSpace value then Map.remove year journal.Milestones
+        else Map.add year value journal.Milestones
 
-let load path =
-    if File.Exists path then
-        let journal = JsonSerializer.Deserialize<Journal>(File.ReadAllText path, options)
-
-        let invalidYear year = year < 1 || year > 9999
-
-        if isNull (box journal) || isNull (box journal.Days) || isNull (box journal.Years)
-           || isNull (box journal.Goals) || Option.exists invalidYear journal.BirthYear
-           || Option.exists invalidYear journal.HorizonYear then
-            raise (InvalidDataException "Не удалось прочитать формат календаря.")
-
-        journal
-    else empty
-
-let save path journal =
-    let pending = path + ".tmp"
-    let json = JsonSerializer.Serialize(journal, options)
-    File.WriteAllText(pending, json)
-    File.Move(pending, path, true)
+    { journal with Milestones = milestones }

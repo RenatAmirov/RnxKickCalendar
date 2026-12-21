@@ -8,6 +8,7 @@ open System.Windows.Controls
 open System.Windows.Input
 open System.Windows.Markup
 open KickCalendar.Calendar
+open KickCalendar.Storage
 
 // Keep keyboard input deterministic while exercising WPF mouse and click handlers.
 type TestKeyboard(manager) =
@@ -64,7 +65,7 @@ let main _ =
     keyboardField.SetValue(manager, keyboard)
 
     let withCalendar scenario =
-        let path = Path.Combine(Path.GetTempPath(), $"KickCalendar-test-{Guid.NewGuid()}.json")
+        let path = Path.Combine(Path.GetTempPath(), $"KickCalendar-test-{Guid.NewGuid()}.dbase")
         use markup = assembly.GetManifestResourceStream "Window.xaml"
         let window = XamlReader.Load markup :?> Window
         let journal = { empty with BirthYear = Some (year - 1) }
@@ -145,7 +146,37 @@ let main _ =
                   (dayCell window first).RaiseEvent right
                   dayCell window last |> mouseClick keyboard true true
                   require (mark first (read ()) = Mark.Empty) "Right click did not clear the day."
-                  require ((read ()).Days.Count = 1) "Right click did not clear the range anchor.") ]
+                  require ((read ()).Days.Count = 1) "Right click did not clear the range anchor.")
+
+          "Year plans, milestones and hover tooltips stay in sync", fun () ->
+              withCalendar (fun window read ->
+                  let plans = control<TextBox> window "Goals"
+                  let facts = control<TextBox> window "Milestones"
+                  plans.Text <- "Закончить проект"
+                  facts.Text <- "Проект выпущен"
+                  require ((control<TextBlock> window "MilestonesPlaceholder").Visibility = Visibility.Collapsed) "Milestone placeholder covers entered text."
+                  let years = control<WrapPanel> window "PastYears"
+                  let pastYear = years.Children[years.Children.Count - 1] :?> Button
+                  let enter = MouseEventArgs(Mouse.PrimaryDevice, Environment.TickCount)
+                  enter.RoutedEvent <- Mouse.MouseEnterEvent
+                  pastYear.RaiseEvent enter
+                  let tooltip = pastYear.ToolTip :?> TextBlock
+                  require (tooltip.Text = "План: Закончить проект, Факт: Проект выпущен") "Tooltip did not use this year's current plan and facts."
+                  click (control<Button> window "NextYear")
+                  require (plans.Text = "" && facts.Text = "") "Year notes were copied to another year."
+                  plans.Text <- "План текущего года"
+                  facts.Text <- "События текущего года"
+                  click (control<Button> window "PrevYear")
+                  require (plans.Text = "Закончить проект" && facts.Text = "Проект выпущен") "Switching years lost unsaved notes."
+                  click (control<Button> window "Pin")
+                  let saved = read ()
+                  require (goals year saved = "Закончить проект") "Plan did not reach SQLite."
+                  require (milestones year saved = "Проект выпущен") "Milestones did not reach SQLite."
+                  require (milestones today.Year saved = "События текущего года") "Other year's milestones were lost."
+                  facts.Text <- ""
+                  pastYear.RaiseEvent(MouseEventArgs(Mouse.PrimaryDevice, Environment.TickCount, RoutedEvent = Mouse.MouseEnterEvent))
+                  require ((pastYear.ToolTip :?> TextBlock).Text = "План: Закончить проект, Факт: ") "Clearing facts left a stale tooltip.") ]
+        @ StorageTests.cases
 
     let mutable failures = 0
     try

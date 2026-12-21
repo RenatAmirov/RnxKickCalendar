@@ -257,6 +257,21 @@
                 <TextBlock x:Name="GoalsPlaceholder" Text="Запишите главные цели…" Foreground="{StaticResource Muted}"
                            IsHitTestVisible="False" Margin="10,8,8,0" VerticalAlignment="Top" />
               </Grid>
+            </StackPanel>
+          </Border>
+
+          <Border Style="{StaticResource PaperCard}" Padding="15,13" Margin="0,11,0,0">
+            <StackPanel>
+              <TextBlock Text="Жизненные вехи" Style="{StaticResource Section}" />
+              <TextBlock x:Name="MilestonesYear" Foreground="{StaticResource Muted}"
+                         FontSize="12" Margin="0,4,0,9" TextWrapping="Wrap" />
+              <Grid>
+                <TextBox x:Name="Milestones" Height="118" AcceptsReturn="True" TextWrapping="Wrap" MaxLength="10000"
+                         Padding="8,6" Background="#F8F4EA" BorderBrush="{StaticResource Rule}"
+                         VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Жизненные вехи выбранного года" />
+                <TextBlock x:Name="MilestonesPlaceholder" Text="Запишите главные события…" Foreground="{StaticResource Muted}"
+                           IsHitTestVisible="False" Margin="10,8,8,0" VerticalAlignment="Top" />
+              </Grid>
               <TextBlock x:Name="SaveStatus" Text="Сохраняется на этом компьютере" Foreground="{StaticResource Muted}"
                          FontSize="11" Margin="0,7,0,0" TextWrapping="Wrap" />
             </StackPanel>

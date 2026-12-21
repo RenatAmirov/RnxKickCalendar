@@ -13,7 +13,9 @@ open System.Windows.Markup
 open System.Windows.Media
 open System.Windows.Shapes
 open System.Windows.Threading
+open Microsoft.Data.Sqlite
 open KickCalendar.Calendar
+open KickCalendar.Storage
 
 let private russian = CultureInfo.GetCultureInfo "ru-RU"
 let private monthNames = [| "ЯНВ"; "ФЕВ"; "МАР"; "АПР"; "МАЙ"; "ИЮН"; "ИЮЛ"; "АВГ"; "СЕН"; "ОКТ"; "НОЯ"; "ДЕК" |]
@@ -158,6 +160,7 @@ let private bindWindow (window: Window) path initial =
     let label = control<TextBlock> window
     let daysGrid = control<Grid> window "DaysGrid"
     let goalsBox = control<TextBox> window "Goals"
+    let milestonesBox = control<TextBox> window "Milestones"
     let saveStatus = label "SaveStatus"
     let pin = button "Pin"
     let previous = button "PrevYear"
@@ -173,7 +176,7 @@ let private bindWindow (window: Window) path initial =
     let mutable rangeStart: DateOnly option = None
     let mutable journal = initial
     let mutable dirty = false
-    let mutable loadingGoals = false
+    let mutable loadingYearText = false
     let mutable saveError = ""
 
     let flush () =
@@ -191,6 +194,8 @@ let private bindWindow (window: Window) path initial =
             | :? IOException as error ->
                 saveError <- error.Message
             | :? UnauthorizedAccessException as error ->
+                saveError <- error.Message
+            | :? SqliteException as error ->
                 saveError <- error.Message
 
             if dirty then
@@ -312,8 +317,9 @@ let private bindWindow (window: Window) path initial =
                     updateDay date true)
                 addCell month day cell
 
-    let refreshPlaceholder () =
+    let refreshPlaceholders () =
         (label "GoalsPlaceholder").Visibility <- visible (String.IsNullOrEmpty goalsBox.Text)
+        (label "MilestonesPlaceholder").Visibility <- visible (String.IsNullOrEmpty milestonesBox.Text)
 
     let renderYear () =
         (label "YearHeading").Text <- string selectedYear
@@ -328,11 +334,18 @@ let private bindWindow (window: Window) path initial =
         refreshDayCount ()
         renderDays ()
 
-        loadingGoals <- true
+        loadingYearText <- true
         (label "GoalsHeading").Text <- $"Цели на {selectedYear} год"
         goalsBox.Text <- goals selectedYear journal
-        loadingGoals <- false
-        refreshPlaceholder ()
+        (label "MilestonesYear").Text <- $"Что важного произошло в {selectedYear} году?"
+        milestonesBox.Text <- milestones selectedYear journal
+        loadingYearText <- false
+        refreshPlaceholders ()
+
+    let updateYearTooltip year (chip: Button) =
+        let plan = goals year journal
+        let fact = milestones year journal
+        chip.ToolTip <- TextBlock(Text = $"План: {plan}, Факт: {fact}", MaxWidth = 420.0, TextWrapping = TextWrapping.Wrap)
 
     let paintPastYear year (chip: Button) =
         let isMarked = Set.contains year journal.Years
@@ -346,8 +359,8 @@ let private bindWindow (window: Window) path initial =
         chip.BorderBrush <- elapsed
         chip.Foreground <- Brushes.Black
         let description = if isMarked then "снять отметку" else "зачеркнуть год"
-        chip.ToolTip <- $"{year} · {description}"
-        AutomationProperties.SetName(chip, string chip.ToolTip)
+        updateYearTooltip year chip
+        AutomationProperties.SetName(chip, $"{year} · {description}")
 
     let renderPastYears () =
         let panel = control<WrapPanel> window "PastYears"
@@ -363,6 +376,7 @@ let private bindWindow (window: Window) path initial =
         for year in birth .. today.Year - 1 do
             let chip = Button(Style = style window "YearChip")
             paintPastYear year chip
+            chip.MouseEnter.Add(fun _ -> updateYearTooltip year chip)
             chip.Click.Add(fun _ ->
                 updateJournal (toggleYear today.Year year journal) true
                 paintPastYear year chip
@@ -426,9 +440,13 @@ let private bindWindow (window: Window) path initial =
     markToday.Click.Add(fun _ -> updateDay today false)
     clearToday.Click.Add(fun _ -> updateDay today true)
     goalsBox.TextChanged.Add(fun _ ->
-        if not loadingGoals then
-            refreshPlaceholder ()
+        if not loadingYearText then
+            refreshPlaceholders ()
             updateJournal (changeGoals selectedYear goalsBox.Text journal) false)
+    milestonesBox.TextChanged.Add(fun _ ->
+        if not loadingYearText then
+            refreshPlaceholders ()
+            updateJournal (changeMilestones selectedYear milestonesBox.Text journal) false)
     window.Closing.Add(fun event ->
         if not (flush ()) then
             let result =
@@ -452,8 +470,9 @@ let private run () =
         | :? IOException as error when error.HResult = -2147024864 ->
             raise (InvalidOperationException("Календарь уже открыт.", error))
 
-    let path = System.IO.Path.Combine(directory, "calendar.json")
-    let initial = load path
+    let path = System.IO.Path.Combine(directory, "calendar.dbase")
+    let legacyPath = System.IO.Path.Combine(directory, "calendar.json")
+    let initial = loadOrMigrate path legacyPath
     let app = Application()
     use markup = Assembly.GetExecutingAssembly().GetManifestResourceStream "Window.xaml"
     let window = XamlReader.Load markup :?> Window

@@ -5,6 +5,7 @@
     <UseWPF>true</UseWPF>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="StorageTests.fs" />
     <Compile Include="ShiftRangeTests.fs" />
     <ProjectReference Include="../RnxKickCalendar.fsproj" />
   </ItemGroup>
