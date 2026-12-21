@@ -29,13 +29,10 @@ let private accent = brush "#9B382A"
 let private rule = brush "#DED8CA"
 let private paper = brush "#FFFCF5"
 let private cream = brush "#FFF1DA"
-let private marked = brush "#DDE3D4"
-let private markedLine = brush "#A9AF9F"
-let private dayMarked = brush "#8B0000"
+let private elapsed = brush "#E31B23"
 let private future = brush "#BFE3B6"
 let private futureLine = brush "#8FB585"
 let private futureInk = brush "#244C2B"
-let private weekend = brush "#F1EBDF"
 let private morning = brush "#FFF2E4"
 let private morningLine = brush "#E2C7B4"
 let private morningFill = brush "#E4A88C"
@@ -55,15 +52,13 @@ let private describeMark = function
 
 let private paintDay (today: DateOnly) (date: DateOnly) state (button: Button) =
     let isToday = date = today
-    let isWeekend = date.DayOfWeek = DayOfWeek.Saturday || date.DayOfWeek = DayOfWeek.Sunday
-    let background, border, foreground =
+    let background, border, foreground: Brush * Brush * Brush =
         match state with
+        | Mark.Complete -> elapsed, elapsed, Brushes.Black
+        | _ when date < today -> elapsed, elapsed, Brushes.Black
         | Mark.Morning -> morning, morningLine, ink
-        | Mark.Complete -> dayMarked, dayMarked, Brushes.Black
         | _ when isToday -> cream, accent, accent
-        | _ when date > today -> future, futureLine, futureInk
-        | _ when isWeekend -> weekend, rule, ink
-        | _ -> paper, rule, ink
+        | _ -> future, futureLine, futureInk
 
     button.Background <- background
     button.BorderBrush <- if isToday then accent else border
@@ -75,7 +70,7 @@ let private paintDay (today: DateOnly) (date: DateOnly) state (button: Button) =
     | Mark.Morning ->
         content.Children.Add(Path(Data = halfDay, Fill = morningFill, Stretch = Stretch.Fill)) |> ignore
     | Mark.Complete ->
-        content.Children.Add(Path(Data = fullDay, Stroke = Brushes.Black, StrokeThickness = 2.7,
+        content.Children.Add(Path(Data = fullDay, Stroke = Brushes.Black, StrokeThickness = 1.0,
                                   Stretch = Stretch.Uniform, Width = 14.0, Height = 20.0,
                                   HorizontalAlignment = HorizontalAlignment.Center,
                                   VerticalAlignment = VerticalAlignment.Center)) |> ignore
@@ -345,8 +340,9 @@ let private bindWindow (window: Window) path initial =
             text.TextDecorations <- TextDecorations.Strikethrough
 
         chip.Content <- text
-        chip.Background <- if isMarked then marked else paper
-        chip.BorderBrush <- if isMarked then markedLine else rule
+        chip.Background <- elapsed
+        chip.BorderBrush <- elapsed
+        chip.Foreground <- Brushes.Black
         let description = if isMarked then "снять отметку" else "зачеркнуть год"
         chip.ToolTip <- $"{year} · {description}"
         AutomationProperties.SetName(chip, string chip.ToolTip)

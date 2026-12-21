@@ -196,9 +196,9 @@
                     <TextBlock Text="Отмечено утро" Margin="5,0,0,0" Foreground="{StaticResource Muted}" FontSize="11" />
                   </StackPanel>
                   <StackPanel Orientation="Horizontal">
-                    <Border Width="15" Height="14" CornerRadius="3" BorderThickness="1" BorderBrush="#8B0000" Background="#8B0000">
+                    <Border Width="15" Height="14" CornerRadius="3" BorderThickness="1" BorderBrush="#E31B23" Background="#E31B23">
                       <Path Data="M 10,1 L 10,21 M 7,5 L 13,5 M 3,9 L 17,9 M 6,14 L 14,18"
-                            Stroke="Black" StrokeThickness="2.7" Stretch="Uniform" Width="9" Height="12"
+                            Stroke="Black" StrokeThickness="1" Stretch="Uniform" Width="9" Height="12"
                             HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <TextBlock Text="День зачёркнут" Margin="5,0,0,0" Foreground="{StaticResource Muted}" FontSize="11" />
