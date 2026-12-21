@@ -32,8 +32,9 @@ let private cream = brush "#FFF1DA"
 let private marked = brush "#DDE3D4"
 let private markedLine = brush "#A9AF9F"
 let private dayMarked = brush "#8B0000"
-let private future = brush "#F8F5EE"
-let private futureInk = brush "#726B5F"
+let private future = brush "#BFE3B6"
+let private futureLine = brush "#8FB585"
+let private futureInk = brush "#244C2B"
 let private weekend = brush "#F1EBDF"
 let private morning = brush "#FFF2E4"
 let private morningLine = brush "#E2C7B4"
@@ -60,7 +61,7 @@ let private paintDay (today: DateOnly) (date: DateOnly) state (button: Button) =
         | Mark.Morning -> morning, morningLine, ink
         | Mark.Complete -> dayMarked, dayMarked, Brushes.Black
         | _ when isToday -> cream, accent, accent
-        | _ when date > today -> future, rule, futureInk
+        | _ when date > today -> future, futureLine, futureInk
         | _ when isWeekend -> weekend, rule, ink
         | _ -> paper, rule, ink
 
@@ -386,6 +387,7 @@ let private bindWindow (window: Window) path initial =
 
         for year in today.Year + 1 .. horizon do
             let chip = Button(Content = string year, Style = style window "YearChip",
+                              Background = future, BorderBrush = futureLine, Foreground = futureInk,
                               ToolTip = $"Открыть календарь на {year} год")
             chip.Click.Add(fun _ -> selectYear year)
             panel.Children.Add chip |> ignore
